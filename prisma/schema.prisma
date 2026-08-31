@@ -29,6 +29,11 @@ model Shop {
   stages     PipelineStage[]
   categories ProductCategory[]
   profile    CompanyProfile?
+
+ subscriptionPlan    String?   @default("FREE_TRIAL") // FREE_TRIAL, MONTHLY, TWO_MONTHS, YEARLY
+  subscriptionExpires DateTime? 
+  utrNumber           String?   // The 12-digit transaction ID from the user
+  paymentStatus       String?   @default("PENDING")    // PENDING, VERIFIED, REJECTED
 }
 
 model User {

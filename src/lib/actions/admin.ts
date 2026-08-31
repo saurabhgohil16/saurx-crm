@@ -48,6 +48,27 @@ export async function toggleUserActive(userId: string, isActive: boolean) {
   }
 }
 
+export async function updatePaymentStatus(shopId: string, status: "VERIFIED" | "PENDING" | "REJECTED") {
+  try {
+    const shop = await prisma.shop.update({
+      where: { id: shopId },
+      data: { paymentStatus: status },
+    });
+
+    if (shop.ownerId) {
+      await prisma.user.update({
+        where: { id: shop.ownerId },
+        data: { isActive: status === "VERIFIED" },
+      });
+    }
+
+    revalidatePath("/superadmin");
+    return { success: true, shop };
+  } catch (error: any) {
+    return { success: false, error: error.message || "Failed to update payment status" };
+  }
+}
+
 export async function extendPlanDays(userId: string, days: number = 30) {
   try {
     const user = await prisma.user.findUnique({
@@ -59,9 +80,10 @@ export async function extendPlanDays(userId: string, days: number = 30) {
       return { success: false, error: "User not found" };
     }
 
-    const currentExpiry = user.planExpiry && new Date(user.planExpiry) > new Date()
-      ? new Date(user.planExpiry)
-      : new Date();
+    const currentExpiry =
+      user.planExpiry && new Date(user.planExpiry) > new Date()
+        ? new Date(user.planExpiry)
+        : new Date();
 
     const newExpiry = new Date(currentExpiry.getTime() + days * 24 * 60 * 60 * 1000);
 
@@ -82,6 +104,9 @@ export async function extendPlanDays(userId: string, days: number = 30) {
         data: {
           planType: "PREMIUM",
           planExpiry: newExpiry,
+          subscriptionPlan: "PREMIUM",
+          subscriptionExpires: newExpiry,
+          paymentStatus: "VERIFIED",
         },
       });
     }
@@ -98,7 +123,7 @@ export async function createShopByAdmin(data: {
   ownerEmail: string;
   ownerPassword?: string;
   shopName: string;
-  planChoice: "TRIAL" | "MONTHLY" | "PREMIUM" | "ANNUAL";
+  planChoice: "FREE_TRIAL" | "MONTHLY" | "TWO_MONTHS" | "YEARLY";
 }) {
   try {
     const { ownerName, ownerEmail, ownerPassword, shopName, planChoice } = data;
@@ -110,12 +135,14 @@ export async function createShopByAdmin(data: {
     const email = ownerEmail.toLowerCase().trim();
     let user = await prisma.user.findUnique({ where: { email } });
 
-    const passwordHash = ownerPassword ? bcryptjs.hashSync(ownerPassword, 10) : bcryptjs.hashSync("SaurXPass123", 10);
+    const passwordHash = ownerPassword
+      ? bcryptjs.hashSync(ownerPassword, 10)
+      : bcryptjs.hashSync("SaurXPass123", 10);
 
     let planExpiry = new Date(Date.now() + 15 * 24 * 60 * 60 * 1000);
     if (planChoice === "MONTHLY") planExpiry = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-    else if (planChoice === "PREMIUM") planExpiry = new Date(Date.now() + 60 * 24 * 60 * 60 * 1000);
-    else if (planChoice === "ANNUAL") planExpiry = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
+    else if (planChoice === "TWO_MONTHS") planExpiry = new Date(Date.now() + 60 * 24 * 60 * 60 * 1000);
+    else if (planChoice === "YEARLY") planExpiry = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
 
     if (!user) {
       user = await prisma.user.create({
@@ -137,6 +164,9 @@ export async function createShopByAdmin(data: {
         name: shopName.trim(),
         planType: planChoice,
         planExpiry,
+        subscriptionPlan: planChoice,
+        subscriptionExpires: planExpiry,
+        paymentStatus: "VERIFIED",
         ownerId: user.id,
       },
     });
@@ -154,11 +184,13 @@ export async function createShopByAdmin(data: {
       { name: "Cancelled", order: 4, color: "#ef4444", shopId: shop.id },
     ];
     for (const s of defaultStages) {
-      await prisma.pipelineStage.upsert({
-        where: { name_shopId: { name: s.name, shopId: shop.id } },
-        update: {},
-        create: s,
-      }).catch(() => {});
+      await prisma.pipelineStage
+        .upsert({
+          where: { name_shopId: { name: s.name, shopId: shop.id } },
+          update: {},
+          create: s,
+        })
+        .catch(() => {});
     }
 
     const defaultCategories = [
@@ -167,11 +199,13 @@ export async function createShopByAdmin(data: {
       { name: "Microwave", description: "Ovens & Microwaves", shopId: shop.id },
     ];
     for (const c of defaultCategories) {
-      await prisma.productCategory.upsert({
-        where: { name_shopId: { name: c.name, shopId: shop.id } },
-        update: {},
-        create: c,
-      }).catch(() => {});
+      await prisma.productCategory
+        .upsert({
+          where: { name_shopId: { name: c.name, shopId: shop.id } },
+          update: {},
+          create: c,
+        })
+        .catch(() => {});
     }
 
     revalidatePath("/superadmin");

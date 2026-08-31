@@ -7,7 +7,8 @@ import { revalidatePath } from "next/cache";
 
 export async function completeOnboarding(formData: {
   shopName: string;
-  planChoice: "TRIAL" | "MONTHLY" | "PREMIUM" | "ANNUAL";
+  planChoice: "FREE_TRIAL" | "MONTHLY" | "TWO_MONTHS" | "YEARLY";
+  utrNumber?: string;
 }) {
   try {
     const session = await getServerSession(authOptions);
@@ -16,45 +17,71 @@ export async function completeOnboarding(formData: {
     }
 
     const userId = session.user.id;
-    const { shopName, planChoice } = formData;
+    const { shopName, planChoice, utrNumber } = formData;
 
     if (!shopName?.trim()) {
-      return { success: false, error: "Shop name is required" };
+      return { success: false, error: "Shop name is required." };
     }
 
-    // 1. Check if user already owns a shop before attempting creation
+    const isTrial = planChoice === "FREE_TRIAL";
+
+    if (!isTrial && (!utrNumber || !utrNumber.trim())) {
+      return { success: false, error: "Please enter your 12-digit UTR / Transaction ID for the paid plan." };
+    }
+
+    // Determine Plan Expiry Date
+    let days = 15; // FREE_TRIAL default
+    if (planChoice === "MONTHLY") days = 30;
+    else if (planChoice === "TWO_MONTHS") days = 60;
+    else if (planChoice === "YEARLY") days = 365;
+
+    const subscriptionExpires = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+    const paymentStatus = isTrial ? "VERIFIED" : "PENDING";
+    const cleanedUtr = isTrial ? null : utrNumber?.trim() || null;
+
+    // 1. Check if user already owns a shop
     const existingShop = await prisma.shop.findUnique({
       where: { ownerId: userId },
     });
 
     if (existingShop) {
+      const updatedShop = await prisma.shop.update({
+        where: { id: existingShop.id },
+        data: {
+          name: shopName.trim(),
+          planType: planChoice,
+          planExpiry: subscriptionExpires,
+          subscriptionPlan: planChoice,
+          subscriptionExpires,
+          utrNumber: cleanedUtr,
+          paymentStatus,
+        },
+      });
+
       await prisma.user.update({
         where: { id: userId },
         data: {
-          shopId: existingShop.id,
+          shopId: updatedShop.id,
+          planType: planChoice,
+          planExpiry: subscriptionExpires,
           isActive: true,
         },
       });
+
       revalidatePath("/dashboard");
-      return { success: true, shopId: existingShop.id };
+      return { success: true, shopId: updatedShop.id };
     }
 
-    // Determine Plan Expiry
-    let planExpiry = new Date(Date.now() + 15 * 24 * 60 * 60 * 1000); // Default 15-day Trial
-    if (planChoice === "MONTHLY") {
-      planExpiry = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000); // 30-day Starter
-    } else if (planChoice === "PREMIUM") {
-      planExpiry = new Date(Date.now() + 60 * 24 * 60 * 60 * 1000); // 60-day Premium
-    } else if (planChoice === "ANNUAL") {
-      planExpiry = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000); // 1-year Enterprise
-    }
-
-    // 2. Create Shop record
+    // 2. Create new Shop record
     const shop = await prisma.shop.create({
       data: {
         name: shopName.trim(),
-        planType: planChoice || "TRIAL",
-        planExpiry,
+        planType: planChoice,
+        planExpiry: subscriptionExpires,
+        subscriptionPlan: planChoice,
+        subscriptionExpires,
+        utrNumber: cleanedUtr,
+        paymentStatus,
         ownerId: userId,
       },
     });
@@ -64,8 +91,8 @@ export async function completeOnboarding(formData: {
       where: { id: userId },
       data: {
         shopId: shop.id,
-        planType: planChoice || "TRIAL",
-        planExpiry,
+        planType: planChoice,
+        planExpiry: subscriptionExpires,
         isActive: true,
       },
     });
@@ -133,8 +160,7 @@ export async function completeOnboarding(formData: {
     }
 
     revalidatePath("/dashboard");
-    revalidatePath("/dashboard/pipeline");
-    revalidatePath("/dashboard/clients");
+    revalidatePath("/superadmin");
 
     return { success: true, shopId: shop.id };
   } catch (error: any) {

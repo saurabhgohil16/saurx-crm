@@ -1,7 +1,13 @@
 "use client";
 
 import React, { useState } from "react";
-import { toggleUserActive, extendPlanDays, createShopByAdmin, deleteUser } from "@/lib/actions/admin";
+import {
+  toggleUserActive,
+  extendPlanDays,
+  createShopByAdmin,
+  deleteUser,
+  updatePaymentStatus,
+} from "@/lib/actions/admin";
 import { useRouter } from "next/navigation";
 import {
   ShieldCheck,
@@ -13,13 +19,14 @@ import {
   Trash2,
   PlusCircle,
   Calendar,
-  Sparkles,
   DollarSign,
   Plus,
   X,
-  UserCheck,
-  Mail,
-  Lock,
+  CreditCard,
+  Copy,
+  Check,
+  Clock,
+  Ban,
 } from "lucide-react";
 
 export function SuperAdminView({
@@ -37,6 +44,7 @@ export function SuperAdminView({
   const router = useRouter();
   const [users, setUsers] = useState<any[]>(initialUsers);
   const [search, setSearch] = useState("");
+  const [copiedUtr, setCopiedUtr] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   // New Shop Form State
@@ -44,7 +52,7 @@ export function SuperAdminView({
   const [ownerEmail, setOwnerEmail] = useState("");
   const [ownerPassword, setOwnerPassword] = useState("");
   const [shopName, setShopName] = useState("");
-  const [planChoice, setPlanChoice] = useState<"TRIAL" | "MONTHLY" | "PREMIUM" | "ANNUAL">("PREMIUM");
+  const [planChoice, setPlanChoice] = useState<"FREE_TRIAL" | "MONTHLY" | "TWO_MONTHS" | "YEARLY">("MONTHLY");
   const [modalLoading, setModalLoading] = useState(false);
   const [modalError, setModalError] = useState("");
 
@@ -57,20 +65,42 @@ export function SuperAdminView({
     router.refresh();
   };
 
+  const handleUpdatePayment = async (
+    shopId: string,
+    status: "VERIFIED" | "PENDING" | "REJECTED"
+  ) => {
+    setUsers((prev) =>
+      prev.map((u) => {
+        if (u.shopId === shopId || u.shop?.id === shopId) {
+          return {
+            ...u,
+            isActive: status === "VERIFIED",
+            shop: u.shop ? { ...u.shop, paymentStatus: status } : u.shop,
+          };
+        }
+        return u;
+      })
+    );
+
+    await updatePaymentStatus(shopId, status);
+    router.refresh();
+  };
+
   const handleExtendPlan = async (userId: string, days: number = 30) => {
     setUsers((prev) =>
       prev.map((u) => {
         if (u.id === userId) {
-          const currentExpiry = u.planExpiry && new Date(u.planExpiry) > new Date()
-            ? new Date(u.planExpiry)
-            : new Date();
+          const currentExpiry =
+            u.planExpiry && new Date(u.planExpiry) > new Date()
+              ? new Date(u.planExpiry)
+              : new Date();
           const newExpiry = new Date(currentExpiry.getTime() + days * 24 * 60 * 60 * 1000).toISOString();
           return {
             ...u,
             planType: "PREMIUM",
             planExpiry: newExpiry,
             isActive: true,
-            shop: u.shop ? { ...u.shop, planType: "PREMIUM", planExpiry: newExpiry } : u.shop,
+            shop: u.shop ? { ...u.shop, planType: "PREMIUM", planExpiry: newExpiry, paymentStatus: "VERIFIED" } : u.shop,
           };
         }
         return u;
@@ -125,6 +155,12 @@ export function SuperAdminView({
     }
   };
 
+  const copyToClipboard = (text: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedUtr(text);
+    setTimeout(() => setCopiedUtr(null), 2000);
+  };
+
   const formatDate = (dateStr?: string | Date | null) => {
     if (!dateStr) return "Not Assigned";
     const date = new Date(dateStr);
@@ -140,7 +176,8 @@ export function SuperAdminView({
     (u) =>
       u.name?.toLowerCase().includes(search.toLowerCase()) ||
       u.email?.toLowerCase().includes(search.toLowerCase()) ||
-      u.shop?.name?.toLowerCase().includes(search.toLowerCase())
+      u.shop?.name?.toLowerCase().includes(search.toLowerCase()) ||
+      u.shop?.utrNumber?.toLowerCase().includes(search.toLowerCase())
   );
 
   return (
@@ -171,7 +208,7 @@ export function SuperAdminView({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search shops or owners..."
+              placeholder="Search by shop, email, or UTR..."
               className="w-full bg-slate-900 border border-slate-800 focus:border-purple-500 text-slate-100 pl-10 pr-4 py-2.5 rounded-xl text-xs outline-none transition"
             />
           </div>
@@ -198,16 +235,16 @@ export function SuperAdminView({
           </span>
         </div>
         <div className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 text-xs">
-          <span className="text-slate-500 uppercase font-semibold block text-[10px]">Total Billed Service Revenue</span>
-          <span className="text-2xl font-bold text-indigo-400 block mt-1 flex items-center gap-0.5">
-            <DollarSign className="w-5 h-5 text-indigo-400" />
-            {(initialMetrics?.revenue || 0).toLocaleString("en-IN")}
+          <span className="text-slate-500 uppercase font-semibold block text-[10px]">Pending UTR Approvals</span>
+          <span className="text-2xl font-bold text-amber-400 block mt-1">
+            {users.filter((u) => u.shop?.paymentStatus === "PENDING" && u.shop?.utrNumber).length}
           </span>
         </div>
         <div className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 text-xs">
-          <span className="text-slate-500 uppercase font-semibold block text-[10px]">Premium Subscriptions</span>
-          <span className="text-2xl font-bold text-purple-400 block mt-1">
-            {users.filter((u) => u.planType === "PREMIUM" || u.planType === "ANNUAL").length}
+          <span className="text-slate-500 uppercase font-semibold block text-[10px]">Billed Revenue</span>
+          <span className="text-2xl font-bold text-indigo-400 block mt-1 flex items-center gap-0.5">
+            <DollarSign className="w-5 h-5 text-indigo-400" />
+            {(initialMetrics?.revenue || 0).toLocaleString("en-IN")}
           </span>
         </div>
       </div>
@@ -216,31 +253,36 @@ export function SuperAdminView({
       <div className="bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl">
         <div className="p-4 border-b border-slate-800/80 bg-slate-950/40 flex justify-between items-center">
           <span className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
-            <Building className="w-4 h-4 text-purple-400" /> Registered Shop Accounts & Subscriptions
+            <Building className="w-4 h-4 text-purple-400" /> Registered Shop Accounts, UPI UTR & Subscriptions
           </span>
           <span className="text-xs text-slate-500 font-mono">Showing {filteredUsers.length} accounts</span>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-slate-300 min-w-[750px]">
+          <table className="w-full text-left text-xs text-slate-300 min-w-[900px]">
             <thead className="bg-slate-950/80 uppercase font-semibold text-slate-400 border-b border-slate-800">
               <tr>
                 <th className="py-4 px-5">Shop Owner & Email</th>
                 <th className="py-4 px-5">Repair Shop Name</th>
-                <th className="py-4 px-5">Plan Choice</th>
-                <th className="py-4 px-5">Subscription Expiry</th>
-                <th className="py-4 px-5">Account Status</th>
+                <th className="py-4 px-5">Plan</th>
+                <th className="py-4 px-5">UPI 12-Digit UTR ID</th>
+                <th className="py-4 px-5">Payment Status</th>
+                <th className="py-4 px-5">Expiry Date</th>
                 <th className="py-4 px-5 text-right">Super Admin Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/60">
               {filteredUsers.map((u) => {
-                const planExpiry = u.planExpiry || u.shop?.planExpiry;
+                const shop = u.shop;
+                const planExpiry = u.planExpiry || shop?.planExpiry || shop?.subscriptionExpires;
                 const isExpired =
                   u.role !== "SUPERADMIN" &&
                   (!planExpiry || new Date() > new Date(planExpiry));
 
-                const shopName = u.shop?.name || (u.shopId ? "Active Shop" : "No Shop Provisioned");
+                const shopName = shop?.name || (u.shopId ? "Active Shop" : "No Shop Provisioned");
+                const utr = shop?.utrNumber;
+                const paymentStatus = shop?.paymentStatus || (u.role === "SUPERADMIN" ? "VERIFIED" : "PENDING");
+                const planType = shop?.subscriptionPlan || u.planType || shop?.planType || "FREE_TRIAL";
 
                 return (
                   <tr key={u.id} className="hover:bg-slate-800/30 transition">
@@ -262,23 +304,59 @@ export function SuperAdminView({
                     <td className="py-4 px-5">
                       <span
                         className={`px-2.5 py-0.5 rounded-full font-bold uppercase text-[10px] border ${
-                          u.planType === "ANNUAL" || u.shop?.planType === "ANNUAL"
+                          planType === "YEARLY"
                             ? "bg-purple-500/20 text-purple-300 border-purple-500/40"
-                            : u.planType === "PREMIUM" || u.shop?.planType === "PREMIUM"
+                            : planType === "TWO_MONTHS" || planType === "PREMIUM"
                             ? "bg-indigo-500/20 text-indigo-300 border-indigo-500/40"
-                            : u.planType === "MONTHLY" || u.shop?.planType === "MONTHLY"
+                            : planType === "MONTHLY"
                             ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
                             : "bg-blue-500/20 text-blue-300 border-blue-500/40"
                         }`}
                       >
-                        {u.planType || u.shop?.planType || "TRIAL"}
+                        {planType}
                       </span>
+                    </td>
+
+                    {/* UTR Number */}
+                    <td className="py-4 px-5">
+                      {utr ? (
+                        <div className="flex items-center gap-1.5 font-mono text-indigo-300 bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800 max-w-fit">
+                          <CreditCard className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                          <span className="font-bold tracking-wider">{utr}</span>
+                          <button
+                            onClick={() => copyToClipboard(utr)}
+                            className="p-1 hover:text-white transition text-slate-400"
+                            title="Copy UTR Number"
+                          >
+                            {copiedUtr === utr ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="text-slate-500 italic text-[11px]">No UTR (Trial)</span>
+                      )}
+                    </td>
+
+                    {/* Payment Status Badge */}
+                    <td className="py-4 px-5">
+                      {paymentStatus === "VERIFIED" ? (
+                        <span className="px-2.5 py-0.5 rounded-full font-bold uppercase text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 inline-flex items-center gap-1">
+                          <CheckCircle2 className="w-3 h-3" /> VERIFIED
+                        </span>
+                      ) : paymentStatus === "REJECTED" ? (
+                        <span className="px-2.5 py-0.5 rounded-full font-bold uppercase text-[10px] bg-red-500/10 text-red-400 border border-red-500/30 inline-flex items-center gap-1">
+                          <Ban className="w-3 h-3" /> REJECTED
+                        </span>
+                      ) : (
+                        <span className="px-2.5 py-0.5 rounded-full font-bold uppercase text-[10px] bg-amber-500/10 text-amber-400 border border-amber-500/30 inline-flex items-center gap-1">
+                          <Clock className="w-3 h-3 animate-pulse" /> PENDING
+                        </span>
+                      )}
                     </td>
 
                     {/* Expiry Date */}
                     <td className="py-4 px-5 font-mono text-slate-300">
                       {u.role === "SUPERADMIN" ? (
-                        <span className="text-emerald-400 font-bold">Unlimited System Owner</span>
+                        <span className="text-emerald-400 font-bold">System Owner</span>
                       ) : (
                         <div className="flex items-center gap-1.5">
                           <Calendar className="w-3.5 h-3.5 text-slate-500" />
@@ -289,26 +367,32 @@ export function SuperAdminView({
                       )}
                     </td>
 
-                    {/* Status */}
-                    <td className="py-4 px-5">
-                      {u.isActive && !isExpired ? (
-                        <span className="px-2.5 py-0.5 rounded-full font-bold uppercase text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 inline-flex items-center gap-1">
-                          <CheckCircle2 className="w-3 h-3" /> ACTIVE
-                        </span>
-                      ) : (
-                        <span className="px-2.5 py-0.5 rounded-full font-bold uppercase text-[10px] bg-red-500/10 text-red-400 border border-red-500/30 inline-flex items-center gap-1">
-                          <XCircle className="w-3 h-3" /> LOCKED
-                        </span>
-                      )}
-                    </td>
-
                     {/* Action Buttons */}
                     <td className="py-4 px-5 text-right">
                       {u.role === "SUPERADMIN" ? (
                         <span className="text-slate-500 italic text-[11px]">System Owner</span>
                       ) : (
                         <div className="flex items-center justify-end gap-2 flex-wrap">
-                          {/* Toggle Lock/Unlock Access */}
+                          {/* Payment Approval Actions */}
+                          {shop?.id && paymentStatus !== "VERIFIED" && (
+                            <button
+                              onClick={() => handleUpdatePayment(shop.id, "VERIFIED")}
+                              className="py-1.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold transition text-xs flex items-center gap-1 cursor-pointer shadow-sm"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" /> Approve UTR
+                            </button>
+                          )}
+
+                          {shop?.id && paymentStatus === "PENDING" && (
+                            <button
+                              onClick={() => handleUpdatePayment(shop.id, "REJECTED")}
+                              className="py-1.5 px-2.5 bg-red-600/20 hover:bg-red-600/30 text-red-300 border border-red-500/30 rounded-xl font-semibold transition text-xs cursor-pointer"
+                            >
+                              Reject
+                            </button>
+                          )}
+
+                          {/* Toggle Access */}
                           <button
                             onClick={() => handleToggleActive(u.id, u.isActive)}
                             className={`py-1.5 px-3 rounded-xl font-semibold transition text-xs border cursor-pointer ${
@@ -317,13 +401,13 @@ export function SuperAdminView({
                                 : "bg-emerald-500/10 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20"
                             }`}
                           >
-                            {u.isActive ? "Lock Access" : "Approve Access"}
+                            {u.isActive ? "Lock Access" : "Grant Access"}
                           </button>
 
                           {/* Extend Plan by 30 Days */}
                           <button
                             onClick={() => handleExtendPlan(u.id, 30)}
-                            className="py-1.5 px-3 bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/40 rounded-xl font-semibold transition text-xs cursor-pointer flex items-center gap-1.5 shadow-sm"
+                            className="py-1.5 px-2.5 bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/40 rounded-xl font-semibold transition text-xs cursor-pointer flex items-center gap-1 shadow-sm"
                             title="Extend Plan Expiry by 30 Days"
                           >
                             <PlusCircle className="w-3.5 h-3.5 text-indigo-400" />
@@ -333,17 +417,17 @@ export function SuperAdminView({
                           {/* Extend Plan by 1 Year */}
                           <button
                             onClick={() => handleExtendPlan(u.id, 365)}
-                            className="py-1.5 px-3 bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border border-purple-500/40 rounded-xl font-semibold transition text-xs cursor-pointer flex items-center gap-1.5 shadow-sm"
+                            className="py-1.5 px-2.5 bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border border-purple-500/40 rounded-xl font-semibold transition text-xs cursor-pointer flex items-center gap-1 shadow-sm"
                             title="Grant 1-Year Enterprise Plan (365 Days)"
                           >
                             <Zap className="w-3.5 h-3.5 text-purple-400" />
-                            +1 Year
+                            +1Y
                           </button>
 
                           {/* Delete Account */}
                           <button
                             onClick={() => handleDeleteUser(u.id)}
-                            className="p-2 rounded-xl text-slate-500 hover:text-red-400 hover:bg-slate-800 transition cursor-pointer"
+                            className="p-1.5 rounded-xl text-slate-500 hover:text-red-400 hover:bg-slate-800 transition cursor-pointer"
                             title="Delete User Account & Shop"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -389,7 +473,7 @@ export function SuperAdminView({
                   required
                   value={shopName}
                   onChange={(e) => setShopName(e.target.value)}
-                  placeholder="e.g. Surat Cooling Care / Rahul Repairs"
+                  placeholder="e.g. Surat Cooling Care"
                   className="w-full bg-slate-950 border border-slate-800 focus:border-purple-500 text-slate-100 px-3.5 py-2.5 rounded-xl outline-none"
                 />
               </div>
@@ -437,10 +521,10 @@ export function SuperAdminView({
                   onChange={(e) => setPlanChoice(e.target.value as any)}
                   className="w-full bg-slate-950 border border-slate-800 focus:border-purple-500 text-slate-100 px-3.5 py-2.5 rounded-xl outline-none"
                 >
-                  <option value="TRIAL">15-Day Free Trial</option>
-                  <option value="MONTHLY">1-Month Starter (30 Days)</option>
-                  <option value="PREMIUM">2-Month Premium (60 Days)</option>
-                  <option value="ANNUAL">1-Year Enterprise (365 Days)</option>
+                  <option value="FREE_TRIAL">15-Day Free Trial (₹0)</option>
+                  <option value="MONTHLY">30-Day Pass (₹300)</option>
+                  <option value="TWO_MONTHS">60-Day Premium Pass (₹600)</option>
+                  <option value="YEARLY">1-Year Enterprise Pass (₹3600)</option>
                 </select>
               </div>
 
