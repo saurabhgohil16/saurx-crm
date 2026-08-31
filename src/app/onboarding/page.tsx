@@ -324,7 +324,7 @@ export default function OnboardingPage() {
                 </label>
                 <input
                   type="text"
-                  required={planChoice !== "FREE_TRIAL"}
+                  required
                   value={utrNumber}
                   onChange={(e) => setUtrNumber(e.target.value)}
                   placeholder="e.g. 423589102456"
