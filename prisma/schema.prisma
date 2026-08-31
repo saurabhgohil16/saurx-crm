@@ -1,0 +1,161 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Shop {
+  id         String    @id @default(cuid())
+  name       String
+  planType   String    @default("TRIAL") // TRIAL, PREMIUM, NONE
+  planExpiry DateTime?
+  
+  ownerId    String?   @unique
+  owner      User?     @relation("ShopOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  users      User[]            @relation("ShopUsers")
+  clients    Client[]
+  tasks      Task[]
+  invoices   Invoice[]
+  stages     PipelineStage[]
+  categories ProductCategory[]
+  profile    CompanyProfile?
+}
+
+model User {
+  id         String    @id @default(cuid())
+  name       String?
+  email      String    @unique
+  password   String?
+  image      String?
+  role       String    @default("SHOP_OWNER") // SUPERADMIN, SHOP_OWNER
+  planType   String    @default("NONE") // TRIAL, PREMIUM, NONE
+  planExpiry DateTime?
+  isActive   Boolean   @default(false)
+
+  shopId     String?
+  shop       Shop?     @relation("ShopUsers", fields: [shopId], references: [id], onDelete: SetNull)
+  ownedShop  Shop?     @relation("ShopOwner")
+
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+}
+
+model Client {
+  id          String    @id @default(cuid())
+  callNumber  Int       @unique @default(autoincrement())
+  name        String
+  email       String?
+  phone       String?
+  company     String?
+  address     String?
+  category    String?   @default("General")
+  value       Float     @default(0)
+  status      String    @default("New Enquiry")
+  notes       String?
+  serviceDate DateTime?
+  referredBy  String?
+  partsUsed   String?
+
+  shopId      String?
+  shop        Shop?     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  tasks       Task[]
+  invoices    Invoice[]
+}
+
+model Task {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  dueDate     DateTime
+  priority    String   @default("MEDIUM")
+  isCompleted Boolean  @default(false)
+
+  shopId      String?
+  shop        Shop?    @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  clientId    String?
+  client      Client?  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model PipelineStage {
+  id        String   @id @default(cuid())
+  name      String
+  order     Int
+  color     String   @default("#6366f1")
+
+  shopId    String?
+  shop      Shop?    @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([name, shopId])
+}
+
+model Invoice {
+  id            String   @id @default(cuid())
+  invoiceNumber String
+  amount        Float
+  status        String   @default("DRAFT")
+  dueDate       DateTime
+  items         String   // JSON string of [{ description, quantity, rate, amount }]
+
+  shopId        String?
+  shop          Shop?    @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  clientId      String
+  client        Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([invoiceNumber, shopId])
+}
+
+model ProductCategory {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+
+  shopId      String?
+  shop        Shop?    @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([name, shopId])
+}
+
+model CompanyProfile {
+  id          String   @id @default(cuid())
+  companyName String   @default("Radhe Krushna Refrigeration")
+  tagline     String?  @default("Specialist in Service & Repair of: Washing Machines, Refrigerators, Microwaves")
+  email       String?
+  phone       String?
+  address     String?
+  gstNumber   String?
+  logoUrl     String?
+
+  shopId      String?  @unique
+  shop        Shop?    @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
