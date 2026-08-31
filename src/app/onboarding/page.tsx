@@ -3,10 +3,12 @@
 import React, { useState } from "react";
 import { completeOnboarding } from "@/lib/actions/onboarding";
 import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 import { Building, Sparkles, CheckCircle2, ArrowRight, Clock, Zap, Crown, Award } from "lucide-react";
 
 export default function OnboardingPage() {
   const router = useRouter();
+  const { update } = useSession();
   const [shopName, setShopName] = useState("");
   const [planChoice, setPlanChoice] = useState<"TRIAL" | "MONTHLY" | "PREMIUM" | "ANNUAL">("TRIAL");
   const [loading, setLoading] = useState(false);
@@ -25,8 +27,10 @@ export default function OnboardingPage() {
     try {
       const res = await completeOnboarding({ shopName, planChoice });
       if (res?.success) {
-        router.push("/dashboard");
+        // Refresh NextAuth client session so new shopId & active status are reflected
+        await update();
         router.refresh();
+        router.push("/dashboard");
       } else {
         setError(res?.error || "Failed to complete onboarding");
       }
