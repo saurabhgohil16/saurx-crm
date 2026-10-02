@@ -1,12 +1,23 @@
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 import React from "react";
 import { Sidebar } from "@/components/sidebar";
 import { Providers } from "@/components/providers";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { redirect } from "next/navigation";
 
-export default function DashboardLayout({
+export default async function DashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const session = await getServerSession(authOptions);
+  
+  if (!session || (!session.user?.shopId && session.user?.role !== "SUPERADMIN")) {
+    redirect("/login");
+  }
   return (
     <Providers>
       <div className="min-h-screen bg-slate-950 text-slate-100 flex">

@@ -1,10 +1,13 @@
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 import React from "react";
 import { notFound } from "next/navigation";
 import { getInvoiceById } from "@/lib/actions/invoices";
 import { getCompanyProfile } from "@/lib/actions/company";
 import { InvoicePreview } from "@/components/invoices/invoice-preview";
 
-export const revalidate = 0;
+
 
 export default async function InvoiceDetailPage({
   params,

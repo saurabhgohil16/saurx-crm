@@ -1,3 +1,6 @@
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 import React from "react";
 import { getTasks } from "@/lib/actions/tasks";
 import { getClients } from "@/lib/actions/clients";
@@ -5,7 +8,7 @@ import { TaskList } from "@/components/tasks/task-list";
 import { TasksPageHeader } from "@/components/tasks/tasks-page-header";
 import { TaskCalendarWrapper } from "@/components/tasks/task-calendar-wrapper";
 
-export const revalidate = 0;
+
 
 export default async function TasksPage({
   searchParams,

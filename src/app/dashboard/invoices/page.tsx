@@ -1,10 +1,13 @@
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 import React from "react";
 import { getInvoices } from "@/lib/actions/invoices";
 import { getClients } from "@/lib/actions/clients";
 import { InvoiceList } from "@/components/invoices/invoice-list";
 import { InvoicesPageHeader } from "@/components/invoices/invoices-page-header";
 
-export const revalidate = 0;
+
 
 export default async function InvoicesPage() {
   const [invoicesRes, clientsRes] = await Promise.all([

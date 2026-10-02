@@ -1,3 +1,6 @@
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 import React from "react";
 import Link from "next/link";
 import { getDashboardMetrics } from "@/lib/actions/dashboard";
@@ -14,7 +17,7 @@ import {
   FileText,
 } from "lucide-react";
 
-export const revalidate = 0;
+
 
 export default async function DashboardOverviewPage() {
   const [metricsRes, categoriesRes] = await Promise.all([

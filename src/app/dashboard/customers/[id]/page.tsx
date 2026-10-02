@@ -1,3 +1,6 @@
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 import React from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -5,7 +8,7 @@ import { getClientById } from "@/lib/actions/clients";
 import { getCompanyProfile } from "@/lib/actions/company";
 import { CustomerHistoryView } from "@/components/clients/customer-history-view";
 
-export const revalidate = 0;
+
 
 export default async function CustomerHistoryPage({
   params,

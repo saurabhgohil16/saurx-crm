@@ -1,9 +1,12 @@
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 import React from "react";
 import { getPipelineData } from "@/lib/actions/pipeline";
 import { KanbanBoard } from "@/components/pipeline/kanban-board";
 import { Kanban, Sparkles } from "lucide-react";
 
-export const revalidate = 0;
+
 
 export default async function PipelinePage() {
   const res = await getPipelineData();
