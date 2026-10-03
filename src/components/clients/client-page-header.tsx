@@ -6,7 +6,7 @@ import { ClientModal } from "@/components/clients/client-modal";
 import { ImportExcelModal } from "@/components/clients/import-excel-modal";
 import { CategoryManagerModal } from "@/components/categories/category-manager-modal";
 import { exportClientsToExcel } from "@/lib/excel-utils";
-import { Search, Plus, Users, Download, Upload, Tag } from "lucide-react";
+import { Search, Plus, Users, Download, Upload, Tag, ArrowUpDown } from "lucide-react";
 
 const STAGES = [
   "ALL",
@@ -16,13 +16,27 @@ const STAGES = [
   "Cancelled",
 ];
 
+const SORT_OPTIONS = [
+  { value: "date-desc", label: "Date Added (Newest First)" },
+  { value: "date-asc", label: "Date Added (Oldest First)" },
+  { value: "callNumber-asc", label: "Customer ID (1 → N)" },
+  { value: "callNumber-desc", label: "Customer ID (N → 1)" },
+  { value: "name-asc", label: "Customer Name (A → Z)" },
+  { value: "name-desc", label: "Customer Name (Z → A)" },
+  { value: "value-desc", label: "Estimate Amount (High → Low)" },
+  { value: "value-asc", label: "Estimate Amount (Low → High)" },
+  { value: "status-asc", label: "Service Status" },
+];
+
 export function ClientPageHeader({
   search: initialSearch,
   status: initialStatus,
+  sort: initialSort,
   clients,
 }: {
   search: string;
   status: string;
+  sort?: string;
   clients: any[];
 }) {
   const router = useRouter();
@@ -33,6 +47,8 @@ export function ClientPageHeader({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+
+  const currentSort = initialSort || "date-desc";
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
@@ -52,6 +68,17 @@ export function ClientPageHeader({
       params.set("status", status);
     } else {
       params.delete("status");
+    }
+    router.replace(`${pathname}?${params.toString()}`);
+  };
+
+  const handleSortChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const val = e.target.value;
+    const params = new URLSearchParams(searchParams.toString());
+    if (val && val !== "date-desc") {
+      params.set("sort", val);
+    } else {
+      params.delete("sort");
     }
     router.replace(`${pathname}?${params.toString()}`);
   };
@@ -103,10 +130,10 @@ export function ClientPageHeader({
         </div>
       </div>
 
-      {/* Filter Bar & Search */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+      {/* Filter Bar & Search + Sort */}
+      <div className="flex flex-col lg:flex-row items-center justify-between gap-4">
         {/* Stage Filter Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto pb-2 sm:pb-0">
+        <div className="flex items-center gap-1.5 overflow-x-auto w-full lg:w-auto pb-2 lg:pb-0">
           {STAGES.map((s) => {
             const isActive = initialStatus === s || (s === "ALL" && !initialStatus);
             return (
@@ -125,16 +152,35 @@ export function ClientPageHeader({
           })}
         </div>
 
-        {/* Search Input */}
-        <div className="relative w-full sm:w-72">
-          <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
-          <input
-            type="text"
-            value={search}
-            onChange={handleSearchChange}
-            placeholder="Search by call #, name, phone, address..."
-            className="w-full bg-slate-900 border border-slate-800 focus:border-indigo-500 text-slate-100 pl-10 pr-4 py-2.5 rounded-xl text-xs outline-none transition"
-          />
+        {/* Controls: Search & Sort Dropdown */}
+        <div className="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto">
+          {/* Sorting Dropdown */}
+          <div className="relative w-full sm:w-56">
+            <ArrowUpDown className="absolute left-3 top-3 h-4 w-4 text-indigo-400 pointer-events-none" />
+            <select
+              value={currentSort}
+              onChange={handleSortChange}
+              className="w-full bg-slate-900 border border-slate-800 focus:border-indigo-500 text-slate-200 pl-9 pr-3 py-2 rounded-xl text-xs outline-none transition appearance-none cursor-pointer"
+            >
+              {SORT_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value} className="bg-slate-900 text-slate-100">
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Search Input */}
+          <div className="relative w-full sm:w-64">
+            <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-400 pointer-events-none" />
+            <input
+              type="text"
+              value={search}
+              onChange={handleSearchChange}
+              placeholder="Search by ID #, name, phone..."
+              className="w-full bg-slate-900 border border-slate-800 focus:border-indigo-500 text-slate-100 pl-10 pr-4 py-2 rounded-xl text-xs outline-none transition"
+            />
+          </div>
         </div>
       </div>
 

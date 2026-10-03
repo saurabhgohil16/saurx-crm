@@ -249,9 +249,11 @@ export function ClientModal({ isOpen, onClose, client }: ClientModalProps) {
                   Amount / Repair Estimate (₹)
                 </label>
                 <input
-                  {...register("value", { valueAsNumber: true })}
-                  type="number"
-                  step="100"
+                  {...register("value", {
+                    setValueAs: (v) => (v === "" || v === null || v === undefined || isNaN(Number(v)) ? 0 : Number(v)),
+                  })}
+                  type="text"
+                  inputMode="decimal"
                   className="w-full bg-slate-950/70 border border-slate-800 focus:border-indigo-500 text-slate-100 px-3.5 py-2 rounded-xl text-sm outline-none transition"
                   placeholder="3500"
                 />

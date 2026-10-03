@@ -150,17 +150,22 @@ export function InvoiceModal({
                 </div>
                 <div className="col-span-2">
                   <input
-                    {...register(`items.${index}.quantity` as const, { valueAsNumber: true })}
-                    type="number"
-                    min="1"
+                    {...register(`items.${index}.quantity` as const, {
+                      setValueAs: (v) => (v === "" || v === null || v === undefined || isNaN(Number(v)) ? 1 : Math.max(1, Number(v))),
+                    })}
+                    type="text"
+                    inputMode="numeric"
                     placeholder="Qty"
                     className="w-full bg-slate-900 border border-slate-800 text-slate-100 px-2 py-1.5 rounded-lg text-xs outline-none text-center"
                   />
                 </div>
                 <div className="col-span-3">
                   <input
-                    {...register(`items.${index}.rate` as const, { valueAsNumber: true })}
-                    type="number"
+                    {...register(`items.${index}.rate` as const, {
+                      setValueAs: (v) => (v === "" || v === null || v === undefined || isNaN(Number(v)) ? 0 : Math.max(0, Number(v))),
+                    })}
+                    type="text"
+                    inputMode="decimal"
                     placeholder="Rate (₹)"
                     className="w-full bg-slate-900 border border-slate-800 text-slate-100 px-3 py-1.5 rounded-lg text-xs outline-none"
                   />

@@ -8,9 +8,16 @@ import { revalidatePath } from "next/cache";
 
 async function getShopContext() {
   const session = await getServerSession(authOptions);
+  
+  if (!session || (!session.user?.shopId && session.user?.role !== "SUPERADMIN")) {
+    const err = new Error("Unauthorized / Session Expired");
+    console.error("[Data Fetch Error] shopId missing or DB query failed:", err.message);
+    throw err;
+  }
+
   return {
-    shopId: session?.user?.shopId || null,
-    isSuperAdmin: session?.user?.role === "SUPERADMIN",
+    shopId: session.user.shopId || null,
+    isSuperAdmin: session.user.role === "SUPERADMIN",
   };
 }
 
@@ -62,7 +69,7 @@ async function ensureAutoInvoiceForRepairedClient(clientId: string, shopId?: str
   }
 }
 
-export async function getClients(search?: string, status?: string) {
+export async function getClients(search?: string, status?: string, sortBy?: string) {
   try {
     const { shopId, isSuperAdmin } = await getShopContext();
     const whereClause: any = {};
@@ -87,13 +94,48 @@ export async function getClients(search?: string, status?: string) {
       whereClause.status = status;
     }
 
+    let orderBy: any = { createdAt: "desc" };
+    if (sortBy) {
+      switch (sortBy) {
+        case "callNumber-asc":
+          orderBy = { callNumber: "asc" };
+          break;
+        case "callNumber-desc":
+          orderBy = { callNumber: "desc" };
+          break;
+        case "name-asc":
+          orderBy = { name: "asc" };
+          break;
+        case "name-desc":
+          orderBy = { name: "desc" };
+          break;
+        case "date-asc":
+          orderBy = { createdAt: "asc" };
+          break;
+        case "date-desc":
+          orderBy = { createdAt: "desc" };
+          break;
+        case "value-desc":
+          orderBy = { value: "desc" };
+          break;
+        case "value-asc":
+          orderBy = { value: "asc" };
+          break;
+        case "status-asc":
+          orderBy = { status: "asc" };
+          break;
+        default:
+          orderBy = { createdAt: "desc" };
+      }
+    }
+
     const clients = await prisma.client.findMany({
       where: whereClause,
       include: {
         tasks: true,
         invoices: true,
       },
-      orderBy: { updatedAt: "desc" },
+      orderBy,
     });
     return { success: true, data: clients };
   } catch (error: any) {
@@ -128,8 +170,17 @@ export async function createClient(data: ClientFormValues) {
     const { shopId } = await getShopContext();
     const validated = ClientSchema.parse(data);
 
+    // Calculate next call number for this shop
+    const lastClient = await prisma.client.findFirst({
+      where: shopId ? { shopId } : {},
+      orderBy: { callNumber: "desc" },
+      select: { callNumber: true },
+    });
+    const nextCallNumber = (lastClient?.callNumber || 0) + 1;
+
     const clientData: any = {
       ...validated,
+      callNumber: nextCallNumber,
       serviceDate: validated.serviceDate ? new Date(validated.serviceDate) : null,
       shopId: shopId || undefined,
     };
@@ -237,6 +288,13 @@ export async function bulkImportClients(records: any[]) {
     const { shopId } = await getShopContext();
     let createdCount = 0;
 
+    const lastClient = await prisma.client.findFirst({
+      where: shopId ? { shopId } : {},
+      orderBy: { callNumber: "desc" },
+      select: { callNumber: true },
+    });
+    let nextCallNumber = (lastClient?.callNumber || 0);
+
     for (const item of records) {
       if (!item.name) continue;
 
@@ -273,8 +331,10 @@ export async function bulkImportClients(records: any[]) {
           },
         });
       } else {
+        nextCallNumber += 1;
         client = await prisma.client.create({
           data: {
+            callNumber: nextCallNumber,
             name: item.name,
             email: item.email || null,
             phone: item.phone || "",

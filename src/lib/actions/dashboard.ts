@@ -19,8 +19,14 @@ export async function getDashboardMetrics(): Promise<{
 }> {
   try {
     const session = await getServerSession(authOptions);
-    const shopId = session?.user?.shopId || null;
-    const isSuperAdmin = session?.user?.role === "SUPERADMIN";
+    if (!session || (!session.user?.shopId && session.user?.role !== "SUPERADMIN")) {
+      const err = new Error("Unauthorized / Session Expired");
+      console.error("[Data Fetch Error] shopId missing or DB query failed:", err.message);
+      return { success: false, error: err.message };
+    }
+
+    const shopId = session.user.shopId || null;
+    const isSuperAdmin = session.user.role === "SUPERADMIN";
 
     const shopFilter = !isSuperAdmin && shopId ? { shopId } : {};
 

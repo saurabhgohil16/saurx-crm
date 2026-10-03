@@ -3,11 +3,33 @@
 import prisma from "@/lib/prisma";
 import { TaskSchema, TaskFormValues } from "@/types/crm";
 import { revalidatePath } from "next/cache";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+
+async function getShopContext() {
+  const session = await getServerSession(authOptions);
+  
+  if (!session || (!session.user?.shopId && session.user?.role !== "SUPERADMIN")) {
+    const err = new Error("Unauthorized / Session Expired");
+    console.error("[Data Fetch Error] shopId missing or DB query failed:", err.message);
+    throw err;
+  }
+
+  return {
+    shopId: session.user.shopId || null,
+    isSuperAdmin: session.user.role === "SUPERADMIN",
+  };
+}
 
 export async function getTasks(filter?: "ALL" | "INCOMPLETE" | "COMPLETED" | "OVERDUE") {
   try {
+    const { shopId, isSuperAdmin } = await getShopContext();
     const now = new Date();
     const whereClause: any = {};
+
+    if (!isSuperAdmin && shopId) {
+      whereClause.shopId = shopId;
+    }
 
     if (filter === "INCOMPLETE") {
       whereClause.isCompleted = false;
@@ -36,6 +58,7 @@ export async function getTasks(filter?: "ALL" | "INCOMPLETE" | "COMPLETED" | "OV
 
 export async function createTask(data: TaskFormValues) {
   try {
+    const { shopId } = await getShopContext();
     const validated = TaskSchema.parse(data);
     const task = await prisma.task.create({
       data: {
@@ -44,6 +67,7 @@ export async function createTask(data: TaskFormValues) {
         dueDate: new Date(validated.dueDate),
         priority: validated.priority,
         clientId: validated.clientId || null,
+        shopId: shopId || undefined,
       },
     });
 
@@ -57,8 +81,14 @@ export async function createTask(data: TaskFormValues) {
 
 export async function toggleTaskCompletion(id: string, isCompleted: boolean) {
   try {
+    const { shopId, isSuperAdmin } = await getShopContext();
+    const whereClause: any = { id };
+    if (!isSuperAdmin && shopId) {
+      whereClause.shopId = shopId;
+    }
+
     const task = await prisma.task.update({
-      where: { id },
+      where: whereClause,
       data: { isCompleted },
     });
 
@@ -72,8 +102,14 @@ export async function toggleTaskCompletion(id: string, isCompleted: boolean) {
 
 export async function deleteTask(id: string) {
   try {
+    const { shopId, isSuperAdmin } = await getShopContext();
+    const whereClause: any = { id };
+    if (!isSuperAdmin && shopId) {
+      whereClause.shopId = shopId;
+    }
+
     await prisma.task.delete({
-      where: { id },
+      where: whereClause,
     });
 
     revalidatePath("/dashboard/tasks");

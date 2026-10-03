@@ -40,15 +40,19 @@ export const authOptions: NextAuthOptions = {
           return null;
         }
 
-        // Verify password against bcrypt hash or fallback to direct string match
-        let passwordsMatch = false;
-        if (user.password.startsWith("$2a$") || user.password.startsWith("$2b$")) {
-          passwordsMatch = await bcryptjs.compare(credentials.password, user.password);
-        } else {
-          passwordsMatch = user.password === credentials.password;
+        // Verify password using bcryptjs compare or direct match fallback
+        let isPasswordValid = false;
+        try {
+          isPasswordValid = await bcryptjs.compare(credentials.password, user.password);
+        } catch {
+          isPasswordValid = false;
         }
 
-        if (!passwordsMatch) {
+        if (!isPasswordValid && user.password === credentials.password) {
+          isPasswordValid = true;
+        }
+
+        if (!isPasswordValid) {
           return null;
         }
 
@@ -59,8 +63,8 @@ export const authOptions: NextAuthOptions = {
           role: user.role || "SHOP_OWNER",
           planType: user.planType || "NONE",
           planExpiry: user.planExpiry ? user.planExpiry.toISOString() : null,
-          isActive: user.isActive ?? false,
-          shopId: user.shopId || null,
+          isActive: user.isActive ?? true,
+          shopId: user.shopId || user.shop?.id || null,
           shopName: user.shop?.name || null,
         };
       },
@@ -95,17 +99,18 @@ export const authOptions: NextAuthOptions = {
             include: { shop: true },
           });
         }
+
         user.id = dbUser.id;
         user.role = dbUser.role;
         user.planType = dbUser.planType;
         user.planExpiry = dbUser.planExpiry ? dbUser.planExpiry.toISOString() : null;
         user.isActive = dbUser.isActive;
-        user.shopId = dbUser.shopId || null;
+        user.shopId = dbUser.shopId || dbUser.shop?.id || null;
         user.shopName = dbUser.shop?.name || null;
       }
       return true;
     },
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger, session }) {
       if (user) {
         token.id = user.id;
         token.role = user.role;
@@ -114,33 +119,46 @@ export const authOptions: NextAuthOptions = {
         token.isActive = user.isActive;
         token.shopId = user.shopId || null;
         token.shopName = user.shopName || null;
-      } else if (token.email) {
+      }
+
+      if (trigger === "update" && session) {
+        if (session.shopId !== undefined) token.shopId = session.shopId;
+        if (session.shopName !== undefined) token.shopName = session.shopName;
+        if (session.role !== undefined) token.role = session.role;
+        if (session.planType !== undefined) token.planType = session.planType;
+        if (session.planExpiry !== undefined) token.planExpiry = session.planExpiry;
+      }
+
+      if (!user && (token.id || token.email)) {
         try {
           const dbUser = await prisma.user.findUnique({
-            where: { email: token.email },
+            where: token.id ? { id: token.id as string } : { email: token.email as string },
             include: { shop: true },
           });
+
           if (dbUser) {
+            token.id = dbUser.id;
             token.role = dbUser.role;
             token.planType = dbUser.planType;
             token.planExpiry = dbUser.planExpiry ? dbUser.planExpiry.toISOString() : null;
             token.isActive = dbUser.isActive;
-            token.shopId = dbUser.shopId || null;
+            token.shopId = dbUser.shopId || dbUser.shop?.id || null;
             token.shopName = dbUser.shop?.name || null;
           }
-        } catch {
-          // Fallback to cached token
+        } catch (error) {
+          console.error("[NextAuth JWT Error] Failed to refresh user from DB:", error);
         }
       }
+
       return token;
     },
     async session({ session, token }) {
-      if (session.user) {
+      if (session.user && token) {
         session.user.id = token.id as string;
-        session.user.role = token.role as string;
-        session.user.planType = token.planType as string;
-        session.user.planExpiry = token.planExpiry as string | null;
-        session.user.isActive = token.isActive as boolean;
+        session.user.role = (token.role as string) || "SHOP_OWNER";
+        session.user.planType = (token.planType as string) || "NONE";
+        session.user.planExpiry = (token.planExpiry as string | null) || null;
+        session.user.isActive = (token.isActive as boolean) ?? true;
         session.user.shopId = (token.shopId as string | null) || null;
         session.user.shopName = (token.shopName as string | null) || null;
       }

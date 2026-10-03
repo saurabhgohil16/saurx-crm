@@ -57,7 +57,7 @@ model User {
 
 model Client {
   id          String    @id @default(cuid())
-  callNumber  Int       @unique @default(autoincrement())
+  callNumber  Int       @default(1)
   name        String
   email       String?
   phone       String?
@@ -79,6 +79,8 @@ model Client {
 
   tasks       Task[]
   invoices    Invoice[]
+
+  @@index([callNumber, shopId])
 }
 
 model Task {

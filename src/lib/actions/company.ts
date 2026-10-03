@@ -7,10 +7,17 @@ import { revalidatePath } from "next/cache";
 
 async function getShopContext() {
   const session = await getServerSession(authOptions);
+  
+  if (!session || (!session.user?.shopId && session.user?.role !== "SUPERADMIN")) {
+    const err = new Error("Unauthorized / Session Expired");
+    console.error("[Data Fetch Error] shopId missing or DB query failed:", err.message);
+    throw err;
+  }
+
   return {
-    shopId: session?.user?.shopId || null,
-    shopName: session?.user?.shopName || "My Repair Shop",
-    isSuperAdmin: session?.user?.role === "SUPERADMIN",
+    shopId: session.user.shopId || null,
+    shopName: session.user.shopName || "My Repair Shop",
+    isSuperAdmin: session.user.role === "SUPERADMIN",
   };
 }
 
