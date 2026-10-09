@@ -17,20 +17,28 @@ export default withAuth(
     const planExpiry = planExpiryStr ? new Date(planExpiryStr) : null;
     const isExpired = !planExpiry || new Date() > planExpiry;
 
-    // 1. Super Admin Route Protection
+    // 1. SUPERADMIN completely bypasses all subscription, expiry, and onboarding guards
+    if (role === "SUPERADMIN") {
+      if (path === "/account-locked") {
+        return NextResponse.redirect(new URL("/superadmin", req.url));
+      }
+      return NextResponse.next();
+    }
+
+    // 2. Super Admin Route Protection (only SUPERADMIN can access /superadmin)
     if (path.startsWith("/superadmin")) {
-      if (role !== "SUPERADMIN") {
+      return NextResponse.redirect(new URL("/dashboard", req.url));
+    }
+
+    // 3. Locked Account Protection (redirect active non-expired users back to dashboard)
+    if (path === "/account-locked") {
+      if (isActive && !isExpired) {
         return NextResponse.redirect(new URL("/dashboard", req.url));
       }
       return NextResponse.next();
     }
 
-    // 2. Super Admin Bypass for Dashboard
-    if (role === "SUPERADMIN") {
-      return NextResponse.next();
-    }
-
-    // 3. Shop Owner Onboarding Check (User has no shopId yet)
+    // 4. Shop Owner Onboarding Check (User has no shopId yet)
     if (!shopId) {
       if (!path.startsWith("/onboarding")) {
         return NextResponse.redirect(new URL("/onboarding", req.url));
@@ -38,12 +46,12 @@ export default withAuth(
       return NextResponse.next();
     }
 
-    // 4. Shop Owner trying to visit /onboarding after already having a shop
+    // 5. Shop Owner trying to visit /onboarding after already having a shop
     if (shopId && path.startsWith("/onboarding")) {
       return NextResponse.redirect(new URL("/dashboard", req.url));
     }
 
-    // 5. Shop Owner Dashboard Protection (Check active status & expiry)
+    // 6. Shop Owner Dashboard Protection (Check active status & expiry)
     if (path.startsWith("/dashboard")) {
       if (!isActive || isExpired) {
         return NextResponse.redirect(new URL("/account-locked", req.url));
@@ -63,5 +71,6 @@ export default withAuth(
 );
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/superadmin/:path*", "/onboarding/:path*"],
+  matcher: ["/dashboard/:path*", "/superadmin/:path*", "/onboarding/:path*", "/account-locked"],
 };
+

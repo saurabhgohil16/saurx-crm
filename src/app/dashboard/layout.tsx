@@ -15,9 +15,24 @@ export default async function DashboardLayout({
 }) {
   const session = await getServerSession(authOptions);
   
-  if (!session || (!session.user?.shopId && session.user?.role !== "SUPERADMIN")) {
+  if (!session) {
     redirect("/login");
   }
+
+  // SUPERADMIN completely bypasses subscription and shop checks
+  if (session.user?.role !== "SUPERADMIN") {
+    if (!session.user?.shopId) {
+      redirect("/onboarding");
+    }
+
+    const planExpiry = session.user?.planExpiry ? new Date(session.user.planExpiry) : null;
+    const isExpired = !planExpiry || new Date() > planExpiry;
+
+    if (!session.user?.isActive || isExpired) {
+      redirect("/account-locked");
+    }
+  }
+
   return (
     <Providers>
       <div className="min-h-screen bg-slate-950 text-slate-100 flex">
@@ -29,3 +44,4 @@ export default async function DashboardLayout({
     </Providers>
   );
 }
+

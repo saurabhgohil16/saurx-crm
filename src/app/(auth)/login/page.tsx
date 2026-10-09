@@ -32,7 +32,13 @@ export default function LoginPage() {
           setError(res.error);
         }
       } else {
-        router.push("/dashboard");
+        const sessionRes = await fetch("/api/auth/session");
+        const sessionData = await sessionRes.json();
+        if (sessionData?.user?.role === "SUPERADMIN") {
+          router.push("/superadmin");
+        } else {
+          router.push("/dashboard");
+        }
         router.refresh();
       }
     } catch {
