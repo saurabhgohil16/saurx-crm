@@ -1,6 +1,7 @@
 "use server";
 
 import prisma from "@/lib/prisma";
+import bcryptjs from "bcryptjs";
 
 export async function registerUser(formData: {
   name: string;
@@ -24,11 +25,13 @@ export async function registerUser(formData: {
       return { success: false, error: "An account with this email already exists" };
     }
 
+    const hashedPassword = await bcryptjs.hash(password, 10);
+
     const user = await prisma.user.create({
       data: {
         name: name.trim(),
         email: cleanEmail,
-        password, // Saved directly
+        password: hashedPassword,
         role: "SHOP_OWNER",
         planType: "NONE",
         isActive: true,

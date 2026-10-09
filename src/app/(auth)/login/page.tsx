@@ -26,7 +26,11 @@ export default function LoginPage() {
       });
 
       if (res?.error) {
-        setError("Invalid email or password. Please check your credentials.");
+        if (res.error === "CredentialsSignin") {
+          setError("Invalid email or password. Please check your credentials.");
+        } else {
+          setError(res.error);
+        }
       } else {
         router.push("/dashboard");
         router.refresh();

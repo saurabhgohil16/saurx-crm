@@ -6,28 +6,20 @@ import prisma from "@/lib/prisma";
 
 export const authOptions: NextAuthOptions = {
   providers: [
-    ...(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
-      ? [
-          GoogleProvider({
-            clientId: process.env.GOOGLE_CLIENT_ID,
-            clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-          }),
-        ]
-      : [
-          GoogleProvider({
-            clientId: "dummy-google-client-id",
-            clientSecret: "dummy-google-client-secret",
-          }),
-        ]),
+    GoogleProvider({
+      clientId: process.env.GOOGLE_CLIENT_ID || "dummy-google-client-id",
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET || "dummy-google-client-secret",
+      allowDangerousEmailAccountLinking: true,
+    }),
     CredentialsProvider({
-      name: "SaaS Credentials Login",
+      name: "Credentials Login",
       credentials: {
-        email: { label: "Email", type: "email", placeholder: "admin@crm.com" },
+        email: { label: "Email", type: "email", placeholder: "user@example.com" },
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) {
-          return null;
+          throw new Error("Email and password are required.");
         }
 
         const email = credentials.email.toLowerCase().trim();
@@ -36,11 +28,14 @@ export const authOptions: NextAuthOptions = {
           include: { shop: true },
         });
 
-        if (!user || !user.password) {
-          return null;
+        if (!user) {
+          throw new Error("Invalid email or password.");
         }
 
-        // Verify password using bcryptjs compare or direct match fallback
+        if (!user.password) {
+          throw new Error("This account was created with Google. Please sign in with Google.");
+        }
+
         let isPasswordValid = false;
         try {
           isPasswordValid = await bcryptjs.compare(credentials.password, user.password);
@@ -53,7 +48,7 @@ export const authOptions: NextAuthOptions = {
         }
 
         if (!isPasswordValid) {
-          return null;
+          throw new Error("Invalid email or password.");
         }
 
         return {
@@ -75,50 +70,60 @@ export const authOptions: NextAuthOptions = {
   },
   pages: {
     signIn: "/login",
+    error: "/login",
   },
   callbacks: {
     async signIn({ user, account }) {
       if (account?.provider === "google" && user.email) {
-        const email = user.email.toLowerCase().trim();
-        let dbUser = await prisma.user.findUnique({
-          where: { email },
-          include: { shop: true },
-        });
-
-        if (!dbUser) {
-          dbUser = await prisma.user.create({
-            data: {
-              name: user.name || "Google User",
-              email,
-              image: user.image || null,
-              role: "SHOP_OWNER",
-              planType: "NONE",
-              isActive: true,
-              shopId: null,
-            },
+        try {
+          const email = user.email.toLowerCase().trim();
+          let dbUser = await prisma.user.findUnique({
+            where: { email },
             include: { shop: true },
           });
-        }
 
-        user.id = dbUser.id;
-        user.role = dbUser.role;
-        user.planType = dbUser.planType;
-        user.planExpiry = dbUser.planExpiry ? dbUser.planExpiry.toISOString() : null;
-        user.isActive = dbUser.isActive;
-        user.shopId = dbUser.shopId || dbUser.shop?.id || null;
-        user.shopName = dbUser.shop?.name || null;
+          if (!dbUser) {
+            dbUser = await prisma.user.create({
+              data: {
+                name: user.name || "Google User",
+                email,
+                image: user.image || null,
+                role: "SHOP_OWNER",
+                planType: "NONE",
+                isActive: true,
+                shopId: null,
+              },
+              include: { shop: true },
+            });
+          }
+
+          user.id = dbUser.id;
+          (user as any).role = dbUser.role;
+          (user as any).planType = dbUser.planType;
+          (user as any).planExpiry = dbUser.planExpiry ? dbUser.planExpiry.toISOString() : null;
+          (user as any).isActive = dbUser.isActive;
+          (user as any).shopId = dbUser.shopId || dbUser.shop?.id || null;
+          (user as any).shopName = dbUser.shop?.name || null;
+
+          return true;
+        } catch (error) {
+          console.error("[NextAuth Google SignIn Error]:", error);
+          return false;
+        }
       }
       return true;
     },
     async jwt({ token, user, trigger, session }) {
       if (user) {
         token.id = user.id;
-        token.role = user.role;
-        token.planType = user.planType;
-        token.planExpiry = user.planExpiry ? new Date(user.planExpiry as string).toISOString() : null;
-        token.isActive = user.isActive;
-        token.shopId = user.shopId || null;
-        token.shopName = user.shopName || null;
+        token.role = (user as any).role || token.role || "SHOP_OWNER";
+        token.planType = (user as any).planType || token.planType || "NONE";
+        token.planExpiry = (user as any).planExpiry
+          ? new Date((user as any).planExpiry).toISOString()
+          : token.planExpiry || null;
+        token.isActive = (user as any).isActive ?? token.isActive ?? true;
+        token.shopId = (user as any).shopId ?? token.shopId ?? null;
+        token.shopName = (user as any).shopName ?? token.shopName ?? null;
       }
 
       if (trigger === "update" && session) {
@@ -129,24 +134,24 @@ export const authOptions: NextAuthOptions = {
         if (session.planExpiry !== undefined) token.planExpiry = session.planExpiry;
       }
 
-      if (!user && (token.id || token.email)) {
+      if (token.email) {
         try {
           const dbUser = await prisma.user.findUnique({
-            where: token.id ? { id: token.id as string } : { email: token.email as string },
+            where: { email: token.email.toLowerCase().trim() },
             include: { shop: true },
           });
 
           if (dbUser) {
             token.id = dbUser.id;
-            token.role = dbUser.role;
-            token.planType = dbUser.planType;
+            token.role = dbUser.role || "SHOP_OWNER";
+            token.planType = dbUser.planType || "NONE";
             token.planExpiry = dbUser.planExpiry ? dbUser.planExpiry.toISOString() : null;
             token.isActive = dbUser.isActive;
             token.shopId = dbUser.shopId || dbUser.shop?.id || null;
             token.shopName = dbUser.shop?.name || null;
           }
-        } catch (error) {
-          console.error("[NextAuth JWT Error] Failed to refresh user from DB:", error);
+        } catch (err) {
+          console.error("[NextAuth JWT DB Refresh Error]:", err);
         }
       }
 

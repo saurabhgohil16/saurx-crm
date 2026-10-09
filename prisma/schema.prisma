@@ -45,7 +45,7 @@ model User {
   role       String    @default("SHOP_OWNER") // SUPERADMIN, SHOP_OWNER
   planType   String    @default("NONE") // TRIAL, PREMIUM, NONE
   planExpiry DateTime?
-  isActive   Boolean   @default(false)
+  isActive   Boolean   @default(true)
 
   shopId     String?
   shop       Shop?     @relation("ShopUsers", fields: [shopId], references: [id], onDelete: SetNull)
