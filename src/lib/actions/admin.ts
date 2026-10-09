@@ -3,6 +3,8 @@
 import prisma from "@/lib/prisma";
 import bcryptjs from "bcryptjs";
 import { revalidatePath } from "next/cache";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
 
 export async function getAdminData() {
   try {
@@ -165,6 +167,7 @@ export async function createShopByAdmin(data: {
         planType: planChoice,
         planExpiry,
         subscriptionPlan: planChoice,
+        subscriptionStarts: new Date(),
         subscriptionExpires: planExpiry,
         paymentStatus: "VERIFIED",
         ownerId: user.id,
@@ -228,3 +231,102 @@ export async function deleteUser(userId: string) {
     return { success: false, error: error.message || "Failed to delete user" };
   }
 }
+
+export async function updateShopSubscription(
+  shopIdOrData:
+    | string
+    | {
+        shopId: string;
+        subscriptionStarts: string | Date;
+        subscriptionExpires: string | Date;
+        planType?: string;
+        subscriptionStatus?: string;
+      },
+  subscriptionStartsParam?: string | Date,
+  subscriptionExpiresParam?: string | Date,
+  planTypeParam?: string,
+  subscriptionStatusParam?: string
+) {
+  try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user || session.user.role !== "SUPERADMIN") {
+      return { success: false, error: "Unauthorized: Super Admin access required" };
+    }
+
+    let shopId: string;
+    let subscriptionStarts: string | Date;
+    let subscriptionExpires: string | Date;
+    let planType: string | undefined;
+    let subscriptionStatus: string | undefined;
+
+    if (typeof shopIdOrData === "object" && shopIdOrData !== null) {
+      shopId = shopIdOrData.shopId;
+      subscriptionStarts = shopIdOrData.subscriptionStarts;
+      subscriptionExpires = shopIdOrData.subscriptionExpires;
+      planType = shopIdOrData.planType;
+      subscriptionStatus = shopIdOrData.subscriptionStatus;
+    } else {
+      shopId = shopIdOrData;
+      subscriptionStarts = subscriptionStartsParam!;
+      subscriptionExpires = subscriptionExpiresParam!;
+      planType = planTypeParam;
+      subscriptionStatus = subscriptionStatusParam;
+    }
+
+    if (!shopId) {
+      return { success: false, error: "Shop ID is required" };
+    }
+
+    const starts = new Date(subscriptionStarts);
+    const expires = new Date(subscriptionExpires);
+
+    if (isNaN(starts.getTime()) || isNaN(expires.getTime())) {
+      return { success: false, error: "Invalid date format provided" };
+    }
+
+    const updateData: any = {
+      subscriptionStarts: starts,
+      subscriptionExpires: expires,
+      planExpiry: expires,
+    };
+
+    if (planType) {
+      updateData.subscriptionPlan = planType;
+      updateData.planType = planType;
+    }
+
+    if (subscriptionStatus) {
+      updateData.paymentStatus = subscriptionStatus;
+    }
+
+    const shop = await prisma.shop.update({
+      where: { id: shopId },
+      data: updateData,
+    });
+
+    if (shop.ownerId) {
+      const userUpdateData: any = {
+        planExpiry: expires,
+      };
+      if (planType) {
+        userUpdateData.planType = planType;
+      }
+      if (subscriptionStatus === "VERIFIED") {
+        userUpdateData.isActive = true;
+      }
+      await prisma.user.update({
+        where: { id: shop.ownerId },
+        data: userUpdateData,
+      });
+    }
+
+    revalidatePath("/superadmin");
+    revalidatePath("/dashboard");
+    return { success: true, shop };
+  } catch (error: any) {
+    return { success: false, error: error.message || "Failed to update shop subscription" };
+  }
+}
+
+export const updateShopDates = updateShopSubscription;
+

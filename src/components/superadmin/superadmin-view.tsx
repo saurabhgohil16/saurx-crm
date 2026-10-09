@@ -7,6 +7,7 @@ import {
   createShopByAdmin,
   deleteUser,
   updatePaymentStatus,
+  updateShopSubscription,
 } from "@/lib/actions/admin";
 import { useRouter } from "next/navigation";
 import {
@@ -27,6 +28,7 @@ import {
   Check,
   Clock,
   Ban,
+  Edit3,
 } from "lucide-react";
 
 export function SuperAdminView({
@@ -55,6 +57,101 @@ export function SuperAdminView({
   const [planChoice, setPlanChoice] = useState<"FREE_TRIAL" | "MONTHLY" | "TWO_MONTHS" | "YEARLY">("MONTHLY");
   const [modalLoading, setModalLoading] = useState(false);
   const [modalError, setModalError] = useState("");
+
+  // Edit Subscription & Dates Modal State
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [selectedShopUser, setSelectedShopUser] = useState<any>(null);
+  const [editStartsDate, setEditStartsDate] = useState("");
+  const [editExpiresDate, setEditExpiresDate] = useState("");
+  const [editPlanType, setEditPlanType] = useState("FREE_TRIAL");
+  const [editPaymentStatus, setEditPaymentStatus] = useState("VERIFIED");
+  const [editLoading, setEditLoading] = useState(false);
+  const [editError, setEditError] = useState("");
+
+  const toInputDateFormat = (dateStr?: string | Date | null) => {
+    if (!dateStr) return "";
+    const date = new Date(dateStr);
+    if (isNaN(date.getTime())) return "";
+    return date.toISOString().split("T")[0];
+  };
+
+  const openEditModal = (u: any) => {
+    setSelectedShopUser(u);
+    const shop = u.shop;
+    const starts = shop?.subscriptionStarts || u.createdAt;
+    const expires = u.planExpiry || shop?.planExpiry || shop?.subscriptionExpires;
+
+    setEditStartsDate(toInputDateFormat(starts));
+    setEditExpiresDate(toInputDateFormat(expires));
+    setEditPlanType(shop?.subscriptionPlan || u.planType || shop?.planType || "FREE_TRIAL");
+    setEditPaymentStatus(shop?.paymentStatus || "VERIFIED");
+    setEditError("");
+    setEditModalOpen(true);
+  };
+
+  const handleSaveSubscription = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedShopUser?.shop?.id && !selectedShopUser?.shopId) {
+      setEditError("No shop linked to this account.");
+      return;
+    }
+
+    const targetShopId = selectedShopUser.shop?.id || selectedShopUser.shopId;
+    if (!editStartsDate || !editExpiresDate) {
+      setEditError("Please select both Starting Date and Expiry Date.");
+      return;
+    }
+
+    setEditLoading(true);
+    setEditError("");
+
+    try {
+      const res = await updateShopSubscription({
+        shopId: targetShopId,
+        subscriptionStarts: editStartsDate,
+        subscriptionExpires: editExpiresDate,
+        planType: editPlanType,
+        subscriptionStatus: editPaymentStatus,
+      });
+
+      if (res.success) {
+        setUsers((prev) =>
+          prev.map((u) => {
+            if (u.id === selectedShopUser.id || u.shopId === targetShopId || u.shop?.id === targetShopId) {
+              const updatedStarts = new Date(editStartsDate).toISOString();
+              const updatedExpires = new Date(editExpiresDate).toISOString();
+              return {
+                ...u,
+                planType: editPlanType,
+                planExpiry: updatedExpires,
+                isActive: editPaymentStatus === "VERIFIED",
+                shop: u.shop
+                  ? {
+                      ...u.shop,
+                      subscriptionStarts: updatedStarts,
+                      subscriptionExpires: updatedExpires,
+                      planExpiry: updatedExpires,
+                      subscriptionPlan: editPlanType,
+                      planType: editPlanType,
+                      paymentStatus: editPaymentStatus,
+                    }
+                  : u.shop,
+              };
+            }
+            return u;
+          })
+        );
+        setEditModalOpen(false);
+        router.refresh();
+      } else {
+        setEditError(res.error || "Failed to update shop dates.");
+      }
+    } catch (err: any) {
+      setEditError(err?.message || "An error occurred while saving dates.");
+    } finally {
+      setEditLoading(false);
+    }
+  };
 
   const handleToggleActive = async (userId: string, currentStatus: boolean) => {
     const newStatus = !currentStatus;
@@ -267,6 +364,7 @@ export function SuperAdminView({
                 <th className="py-4 px-5">Plan</th>
                 <th className="py-4 px-5">UPI 12-Digit UTR ID</th>
                 <th className="py-4 px-5">Payment Status</th>
+                <th className="py-4 px-5">Starting Date</th>
                 <th className="py-4 px-5">Expiry Date</th>
                 <th className="py-4 px-5 text-right">Super Admin Actions</th>
               </tr>
@@ -274,6 +372,7 @@ export function SuperAdminView({
             <tbody className="divide-y divide-slate-800/60">
               {filteredUsers.map((u) => {
                 const shop = u.shop;
+                const startingDate = shop?.subscriptionStarts || u.createdAt;
                 const planExpiry = u.planExpiry || shop?.planExpiry || shop?.subscriptionExpires;
                 const isExpired =
                   u.role !== "SUPERADMIN" &&
@@ -353,6 +452,20 @@ export function SuperAdminView({
                       )}
                     </td>
 
+                    {/* Starting Date */}
+                    <td className="py-4 px-5 font-mono text-slate-300">
+                      {u.role === "SUPERADMIN" ? (
+                        <span className="text-slate-500 italic text-[11px]">-</span>
+                      ) : (
+                        <div className="flex items-center gap-1.5">
+                          <Calendar className="w-3.5 h-3.5 text-purple-400" />
+                          <span className="text-slate-200">
+                            {formatDate(startingDate)}
+                          </span>
+                        </div>
+                      )}
+                    </td>
+
                     {/* Expiry Date */}
                     <td className="py-4 px-5 font-mono text-slate-300">
                       {u.role === "SUPERADMIN" ? (
@@ -373,6 +486,17 @@ export function SuperAdminView({
                         <span className="text-slate-500 italic text-[11px]">System Owner</span>
                       ) : (
                         <div className="flex items-center justify-end gap-2 flex-wrap">
+                          {/* Edit Subscription Dates & Plan */}
+                          {shop?.id && (
+                            <button
+                              onClick={() => openEditModal(u)}
+                              className="py-1.5 px-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl font-semibold transition text-xs cursor-pointer flex items-center gap-1 shadow-sm"
+                              title="Edit Starting Date & Expiry Date"
+                            >
+                              <Edit3 className="w-3.5 h-3.5 text-purple-400" />
+                              Edit Dates
+                            </button>
+                          )}
                           {/* Payment Approval Actions */}
                           {shop?.id && paymentStatus !== "VERIFIED" && (
                             <button
@@ -542,6 +666,107 @@ export function SuperAdminView({
                   className="py-2 px-5 bg-purple-600 hover:bg-purple-500 text-white font-bold rounded-xl transition flex items-center gap-2 disabled:opacity-50"
                 >
                   {modalLoading ? "Provisioning..." : "Provision Shop"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Shop Dates / Subscription Modal */}
+      {editModalOpen && selectedShopUser && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 w-full max-w-lg shadow-2xl space-y-6">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+              <div>
+                <h2 className="text-lg font-bold text-slate-100 flex items-center gap-2">
+                  <Calendar className="w-5 h-5 text-purple-400" /> Manage Subscription Dates
+                </h2>
+                <p className="text-xs text-slate-400 mt-0.5 font-medium">
+                  Shop: <span className="text-purple-300 font-semibold">{selectedShopUser.shop?.name || "Repair Shop"}</span> ({selectedShopUser.email})
+                </p>
+              </div>
+              <button
+                onClick={() => setEditModalOpen(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {editError && (
+              <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs">
+                {editError}
+              </div>
+            )}
+
+            <form onSubmit={handleSaveSubscription} className="space-y-4 text-xs">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">Starting Date *</label>
+                  <input
+                    type="date"
+                    required
+                    value={editStartsDate}
+                    onChange={(e) => setEditStartsDate(e.target.value)}
+                    className="w-full bg-slate-950 border border-slate-800 focus:border-purple-500 text-slate-100 px-3.5 py-2.5 rounded-xl outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">Expiry Date *</label>
+                  <input
+                    type="date"
+                    required
+                    value={editExpiresDate}
+                    onChange={(e) => setEditExpiresDate(e.target.value)}
+                    className="w-full bg-slate-950 border border-slate-800 focus:border-purple-500 text-slate-100 px-3.5 py-2.5 rounded-xl outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-slate-300 font-semibold mb-1">Subscription Plan</label>
+                <select
+                  value={editPlanType}
+                  onChange={(e) => setEditPlanType(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-800 focus:border-purple-500 text-slate-100 px-3.5 py-2.5 rounded-xl outline-none"
+                >
+                  <option value="FREE_TRIAL">FREE_TRIAL (15 Days)</option>
+                  <option value="MONTHLY">MONTHLY (30 Days)</option>
+                  <option value="TWO_MONTHS">TWO_MONTHS (60 Days)</option>
+                  <option value="YEARLY">YEARLY (365 Days)</option>
+                  <option value="PREMIUM">PREMIUM</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-slate-300 font-semibold mb-1">Payment Status</label>
+                <select
+                  value={editPaymentStatus}
+                  onChange={(e) => setEditPaymentStatus(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-800 focus:border-purple-500 text-slate-100 px-3.5 py-2.5 rounded-xl outline-none"
+                >
+                  <option value="VERIFIED">VERIFIED (Active Access)</option>
+                  <option value="PENDING">PENDING (Approval Required)</option>
+                  <option value="REJECTED">REJECTED (Access Blocked)</option>
+                </select>
+              </div>
+
+              <div className="pt-3 flex justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setEditModalOpen(false)}
+                  className="py-2 px-4 bg-slate-800 text-slate-300 rounded-xl font-semibold hover:bg-slate-700 transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={editLoading}
+                  className="py-2 px-5 bg-purple-600 hover:bg-purple-500 text-white font-bold rounded-xl transition flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+                >
+                  {editLoading ? "Saving..." : "Save Subscription Dates"}
                 </button>
               </div>
             </form>
