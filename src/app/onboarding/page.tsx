@@ -90,8 +90,15 @@ export default function OnboardingPage() {
       <div className="w-full max-w-2xl bg-slate-900/90 border border-slate-800 rounded-3xl p-6 sm:p-10 backdrop-blur-xl shadow-2xl relative z-10 space-y-8">
         {/* Header */}
         <div className="text-center space-y-2">
-          <div className="w-14 h-14 rounded-2xl bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400 mx-auto mb-3 shadow-inner">
-            <Building className="w-7 h-7" />
+          <div className="w-16 h-16 rounded-2xl bg-white/95 border border-white/20 flex items-center justify-center p-2 mx-auto mb-3 shadow-lg shadow-indigo-600/20">
+            <Image
+              src="/logo.png"
+              alt="SaurX CRM Logo"
+              width={48}
+              height={48}
+              className="w-12 h-12 object-contain"
+              priority
+            />
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-100 tracking-tight flex items-center justify-center gap-2">
             Welcome to SAURX CRM <Sparkles className="w-5 h-5 text-indigo-400" />

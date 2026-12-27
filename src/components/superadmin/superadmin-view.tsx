@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Image from "next/image";
 import {
   toggleUserActive,
   extendPlanDays,
@@ -11,7 +12,6 @@ import {
 } from "@/lib/actions/admin";
 import { useRouter } from "next/navigation";
 import {
-  ShieldCheck,
   Building,
   CheckCircle2,
   XCircle,
@@ -284,7 +284,17 @@ export function SuperAdminView({
         <div>
           <div className="flex items-center gap-3">
             <h1 className="text-2xl md:text-3xl font-extrabold text-slate-100 tracking-tight flex items-center gap-3">
-              <ShieldCheck className="w-8 h-8 text-purple-400" /> SaurX Control Panel
+              <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white/95 p-1 ring-2 ring-purple-500/40 shadow-md shadow-purple-600/20 shrink-0">
+                <Image
+                  src="/logo.png"
+                  alt="SaurX CRM Logo"
+                  width={32}
+                  height={32}
+                  className="w-8 h-8 object-contain"
+                  priority
+                />
+              </span>
+              SaurX Control Panel
             </h1>
             <span className="px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-purple-500/10 text-purple-400 border border-purple-500/30">
               Super Admin Portal

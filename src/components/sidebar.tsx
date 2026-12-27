@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import {
@@ -13,11 +14,8 @@ import {
   LogOut,
   Menu,
   X,
-  Sparkles,
   ShieldCheck,
   Store,
-  Crown,
-  Activity,
 } from "lucide-react";
 import { clsx } from "clsx";
 
@@ -96,12 +94,19 @@ export function Sidebar() {
         {/* Brand Header */}
         <div className="h-20 px-6 border-b border-slate-800/80 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-white font-bold shadow-md ${
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center bg-white/95 p-1 shrink-0 shadow-md ${
               isSuperAdminRoute
-                ? "bg-gradient-to-tr from-purple-600 to-indigo-600 shadow-purple-600/20"
-                : "bg-gradient-to-tr from-indigo-600 to-indigo-500 shadow-indigo-600/20"
+                ? "ring-2 ring-purple-500/50 shadow-purple-600/20"
+                : "ring-1 ring-white/20 shadow-indigo-600/20"
             }`}>
-              {isSuperAdminRoute ? <Crown className="w-5 h-5 text-white" /> : <Sparkles className="w-5 h-5 text-white" />}
+              <Image
+                src="/logo.png"
+                alt="SaurX CRM Logo"
+                width={32}
+                height={32}
+                className="w-8 h-8 object-contain"
+                priority
+              />
             </div>
             <div className="overflow-hidden">
               {isSuperAdminRoute ? (
@@ -244,7 +249,16 @@ export function Sidebar() {
           </button>
 
           {/* SaurX Branding Watermark */}
-          <div className="mt-3 pt-2 border-t border-slate-800/50 text-center">
+          <div className="mt-3 pt-2 border-t border-slate-800/50 flex items-center justify-center gap-1.5">
+            <span className="inline-flex items-center justify-center w-4 h-4 rounded bg-white/95 p-[1px] shrink-0">
+              <Image
+                src="/logo.png"
+                alt="SaurX Logo"
+                width={14}
+                height={14}
+                className="w-3.5 h-3.5 object-contain"
+              />
+            </span>
             <span className="text-[11px] text-slate-500 font-medium">
               Powered by <span className="font-bold text-indigo-400 tracking-wide">SaurX</span>
             </span>

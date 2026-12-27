@@ -2,7 +2,8 @@
 
 import React from "react";
 import { signOut, useSession } from "next-auth/react";
-import { ShieldAlert, MessageCircle, LogOut, Sparkles, Clock, Lock } from "lucide-react";
+import Image from "next/image";
+import { MessageCircle, LogOut, Lock } from "lucide-react";
 
 export default function AccountLockedPage() {
   const { data: session } = useSession();
@@ -27,9 +28,16 @@ export default function AccountLockedPage() {
 
       <div className="w-full max-w-md bg-slate-900/90 border border-slate-800/80 rounded-3xl p-8 shadow-2xl backdrop-blur-md relative z-10 space-y-6 text-center">
         {/* Brand Header */}
-        <div className="flex items-center justify-center gap-2 mb-2">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-600 to-indigo-500 flex items-center justify-center text-white font-bold shadow-md shadow-indigo-600/20">
-            <Sparkles className="w-4 h-4" />
+        <div className="flex items-center justify-center gap-2.5 mb-2">
+          <div className="w-9 h-9 rounded-xl bg-white/95 border border-white/20 flex items-center justify-center p-1 shadow-md shadow-indigo-600/20 shrink-0">
+            <Image
+              src="/logo.png"
+              alt="SaurX CRM Logo"
+              width={28}
+              height={28}
+              className="w-7 h-7 object-contain"
+              priority
+            />
           </div>
           <span className="text-sm font-bold text-slate-200 tracking-tight">
             Radhe Krushna CRM
