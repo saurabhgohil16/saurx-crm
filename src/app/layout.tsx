@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 
@@ -19,6 +20,7 @@ export default function RootLayout({
     <html lang="en" className="h-full bg-slate-950 text-slate-100 dark" suppressHydrationWarning>
       <body className={`${inter.className} min-h-full bg-slate-950 text-slate-100 antialiased`} suppressHydrationWarning>
         <Providers>{children}</Providers>
+        <Analytics />
       </body>
     </html>
   );
