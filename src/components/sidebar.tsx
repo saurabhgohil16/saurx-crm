@@ -249,19 +249,33 @@ export function Sidebar() {
           </button>
 
           {/* SaurX Branding Watermark */}
-          <div className="mt-3 pt-2 border-t border-slate-800/50 flex items-center justify-center gap-1.5">
-            <span className="inline-flex items-center justify-center w-4 h-4 rounded bg-white/95 p-[1px] shrink-0">
-              <Image
-                src="/logo.png"
-                alt="SaurX Logo"
-                width={14}
-                height={14}
-                className="w-3.5 h-3.5 object-contain"
-              />
-            </span>
-            <span className="text-[11px] text-slate-500 font-medium">
-              Powered by <span className="font-bold text-indigo-400 tracking-wide">SaurX</span>
-            </span>
+          <div className="mt-3 pt-2 border-t border-slate-800/50 space-y-1 text-center">
+            <div className="flex items-center justify-center gap-1.5">
+              <span className="inline-flex items-center justify-center w-4 h-4 rounded bg-white/95 p-[1px] shrink-0">
+                <Image
+                  src="/logo.png"
+                  alt="SaurX Logo"
+                  width={14}
+                  height={14}
+                  className="w-3.5 h-3.5 object-contain"
+                />
+              </span>
+              <span className="text-[11px] text-slate-500 font-medium">
+                Powered by <span className="font-bold text-indigo-400 tracking-wide">SaurX</span>
+              </span>
+            </div>
+            <div className="flex items-center justify-center gap-1.5 text-[10px] text-slate-500">
+              <span>Built by Saurabh Gohil</span>
+              <span className="text-slate-700" aria-hidden="true">•</span>
+              <a
+                href="https://portfolio-saurabh-1410.vercel.app/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-slate-400 hover:text-indigo-400 transition-colors font-medium whitespace-nowrap"
+              >
+                My Portfolio ↗
+              </a>
+            </div>
           </div>
         </div>
       </aside>
